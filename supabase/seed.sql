@@ -51,9 +51,23 @@ insert into public.payments (id, owner_id, order_id, customer_id, amount_fcfa, p
  ('eeeeeeee-0000-0000-0000-000000000007','11111111-1111-1111-1111-111111111111','cccccccc-0000-0000-0000-000000000005','aaaaaaaa-0000-0000-0000-000000000005',35500,'mtn_momo','MP241027.0006','+237677445566','confirmed','Vous avez recu 35 500 FCFA de Grace Nfor. Ref MP241027.0006.', now() - interval '6 days')
 on conflict (id) do nothing;
 
-insert into public.credit_ledger (id, owner_id, customer_id, order_id, entry_type, amount_fcfa, note, created_at) values
- ('ffffffff-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000003','cccccccc-0000-0000-0000-000000000003','debit',5000,'Reste a payer commande ORD-0003', now() - interval '1 day'),
- ('ffffffff-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000004','cccccccc-0000-0000-0000-000000000004','debit',8500,'Vente a credit commande ORD-0004', now() - interval '5 hours'),
- ('ffffffff-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000004',NULL,'credit',4000,'Remboursement partiel en especes', now() - interval '4 hours'),
- ('ffffffff-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000003',NULL,'credit',2500,'Remboursement partiel Orange Money OM241103.0005', now() - interval '20 hours')
+insert into public.credit_ledger (id, owner_id, customer_id, order_id, entry_type, amount_fcfa, due_date, payment_method, note, created_at) values
+ ('ffffffff-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000003','cccccccc-0000-0000-0000-000000000003','debit',5000, current_date - 2, 'credit_sale', 'Reste a payer commande ORD-0003', now() - interval '10 days'),
+ ('ffffffff-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000004','cccccccc-0000-0000-0000-000000000004','debit',8500, current_date + 7, 'credit_sale', 'Vente a credit commande ORD-0004', now() - interval '5 hours'),
+ ('ffffffff-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000004',NULL,'credit',4000, NULL, 'cash', 'Remboursement partiel en especes', now() - interval '4 hours'),
+ ('ffffffff-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000003',NULL,'credit',2500, NULL, 'orange_money', 'Remboursement partiel Orange Money OM241103.0005', now() - interval '20 hours')
+on conflict (id) do nothing;
+
+update public.customers set credit_limit_fcfa = 50000 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+update public.customers set credit_limit_fcfa = 30000 where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+update public.customers set credit_limit_fcfa = 100000 where id = 'aaaaaaaa-0000-0000-0000-000000000003';
+update public.customers set credit_limit_fcfa = 10000 where id = 'aaaaaaaa-0000-0000-0000-000000000004';
+
+insert into public.cashbook_entries (
+  id, owner_id, entry_date, direction, category, payment_method, amount_fcfa, reference, counterparty, note
+) values
+  ('11110000-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111', current_date - 4, 'out', 'stock_purchase', 'cash', 25000, null, 'Grossiste Marché Central', 'Achat 2 sacs riz + sucre'),
+  ('11110000-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111', current_date - 2, 'out', 'transport_delivery', 'mtn_momo', 2500, 'MP241102.0099', 'Moto-taxi Brice', 'Livraisons Mvog-Mbi & Biyem-Assi'),
+  ('11110000-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111', current_date - 1, 'out', 'momo_fees', 'orange_money', 500, null, 'Orange Money', 'Frais retrait fournisseur'),
+  ('11110000-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111', current_date, 'out', 'rent_utilities', 'cash', 5000, null, 'ENEO / Boutique', 'Recharge compteur prépayé boutique')
 on conflict (id) do nothing;

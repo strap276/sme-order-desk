@@ -11,6 +11,13 @@ export function shortDate(value: string | null | undefined): string {
   return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d)
 }
 
+export function shortDay(value: string | null | undefined): string {
+  if (!value) return ''
+  const d = new Date(value.length === 10 ? `${value}T12:00:00` : value)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(d)
+}
+
 export const ORDER_STATUSES = ['new', 'confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled', 'returned'] as const
 
 export const ORDER_STATUS_LABELS: Record<string, string> = {
@@ -35,6 +42,8 @@ export const PROVIDER_LABELS: Record<string, string> = {
   orange_money: 'Orange Money',
   cash: 'Espèces',
   bank_transfer: 'Virement',
+  credit_sale: 'Vente à crédit',
+  adjustment: 'Ajustement',
   other: 'Autre',
 }
 
@@ -43,4 +52,34 @@ export const PAYMENT_TX_LABELS: Record<string, string> = {
   confirmed: 'Confirmé',
   failed: 'Échoué',
   reversed: 'Annulé',
+}
+
+export const CASHBOOK_IN_CATEGORIES = [
+  'sale_cash',
+  'sale_momo',
+  'credit_repayment',
+  'other',
+] as const
+
+export const CASHBOOK_OUT_CATEGORIES = [
+  'stock_purchase',
+  'transport_delivery',
+  'momo_fees',
+  'rent_utilities',
+  'salary_allowance',
+  'owner_draw',
+  'other',
+] as const
+
+export const CASHBOOK_CATEGORY_LABELS: Record<string, string> = {
+  sale_cash: 'Vente espèces',
+  sale_momo: 'Vente Mobile Money',
+  credit_repayment: 'Remboursement crédit',
+  stock_purchase: 'Achat marchandise / stock',
+  transport_delivery: 'Transport / Coursier',
+  momo_fees: 'Frais retrait MoMo / OM',
+  rent_utilities: 'Loyer / Eau / ENEO',
+  salary_allowance: 'Salaire / Ration',
+  owner_draw: 'Prélèvement gérant',
+  other: 'Autre',
 }

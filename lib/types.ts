@@ -18,6 +18,30 @@ export type Customer = {
   momo_number: string | null
   zone: string | null
   notes: string | null
+  credit_limit_fcfa: number
+  last_reminded_at: string | null
+}
+
+export type CustomerCreditAging = {
+  customer_id: string
+  owner_id: string
+  name: string
+  phone: string | null
+  whatsapp_handle: string | null
+  momo_provider: string | null
+  momo_number: string | null
+  zone: string | null
+  credit_limit_fcfa: number
+  last_reminded_at: string | null
+  total_debit_fcfa: number
+  total_credit_fcfa: number
+  balance_fcfa: number
+  bucket_0_7_fcfa: number
+  bucket_8_30_fcfa: number
+  bucket_30_plus_fcfa: number
+  overdue_fcfa: number
+  oldest_unpaid_days: number
+  last_activity_at: string | null
 }
 
 export type Product = {
@@ -112,6 +136,27 @@ export type CreditLedgerEntry = {
   entry_type: 'debit' | 'credit'
   amount_fcfa: number
   balance_after_fcfa: number | null
+  due_date: string | null
+  payment_method: string | null
+  reference: string | null
   note: string | null
+  created_at: string
+}
+
+export type CashbookEntry = {
+  id: string
+  owner_id: string
+  entry_date: string
+  direction: 'in' | 'out'
+  category: string
+  payment_method: string
+  amount_fcfa: number
+  reference: string | null
+  counterparty: string | null
+  note: string | null
+  order_id: string | null
+  customer_id: string | null
+  payment_id: string | null
+  credit_ledger_id: string | null
   created_at: string
 }

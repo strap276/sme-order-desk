@@ -22,6 +22,7 @@ export type CreateOrderInput = {
   raw_message: string | null
   notes: string | null
   on_credit: boolean
+  due_date?: string | null
   lines: DraftLine[]
 }
 
@@ -56,7 +57,7 @@ export async function createOrder(input: CreateOrderInput) {
     .select('id')
     .single()
 
-  if (error || !order) throw new Error(error?.message ?? "Impossible de créer la commande")
+  if (error || !order) throw new Error(error?.message ?? 'Impossible de créer la commande')
 
   const items = (input.lines || [])
     .filter((l) => l.qty > 0 && l.name.trim().length > 0)
@@ -76,12 +77,15 @@ export async function createOrder(input: CreateOrderInput) {
   if (input.on_credit && customerId) {
     const subtotal = items.reduce((s, l) => s + l.qty * l.unit_price_fcfa, 0)
     const total = subtotal + Math.max(0, Math.round(input.delivery_fee_fcfa || 0))
+    const defaultDue = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10)
     if (total > 0) {
       await supabase.from('credit_ledger').insert({
         customer_id: customerId,
         order_id: order.id,
         entry_type: 'debit',
         amount_fcfa: total,
+        due_date: input.due_date || defaultDue,
+        payment_method: 'credit_sale',
         note: 'Vente à crédit',
       })
     }
@@ -109,19 +113,27 @@ export async function recordRepayment(formData: FormData) {
   const supabase = await createClient()
   const customerId = String(formData.get('customer_id') ?? '')
   const amount = parseInt(String(formData.get('amount_fcfa') ?? '0').replace(/[^\d]/g, ''), 10) || 0
+  const paymentMethod = String(formData.get('payment_method') ?? 'cash').trim() || 'cash'
+  const reference = String(formData.get('reference') ?? '').trim() || null
   const note = String(formData.get('note') ?? '').trim() || 'Remboursement'
   if (!customerId || amount <= 0) return
+
   await supabase.from('credit_ledger').insert({
     customer_id: customerId,
     entry_type: 'credit',
     amount_fcfa: amount,
+    payment_method: paymentMethod,
+    reference,
     note,
   })
+
   revalidatePath('/customers')
+  revalidatePath(`/customers/${customerId}`)
+  revalidatePath('/cashbook')
   revalidatePath('/')
 }
 
-/** One-click sample catalogue + customers so a new shop has something to play with. */
+/** One-click sample catalogue + customers + expenses so a new shop has something to play with. */
 export async function importDemoData() {
   const supabase = await createClient()
   const { data: userData } = await supabase.auth.getUser()
@@ -136,15 +148,38 @@ export async function importDemoData() {
     { name: 'Eau minérale 10L', sku: 'EAU10', unit: 'bidon', unit_price_fcfa: 1500, stock_qty: 50, low_stock_threshold: 15 },
   ])
 
-  await supabase.from('customers').insert([
-    { name: 'Clarisse Mbah', phone: '+237671234567', whatsapp_handle: 'Clarisse M', momo_provider: 'mtn_momo', momo_number: '+237671234567', zone: 'Mvog-Mbi, Yaoundé' },
-    { name: 'Tonton Pascal', phone: '+237680112233', whatsapp_handle: 'Pascal Dla', momo_provider: 'mtn_momo', momo_number: '+237680112233', zone: 'Bonabéri, Douala' },
-    { name: 'Aïcha Bouba', phone: '+237691223344', whatsapp_handle: 'Aicha B', momo_provider: 'orange_money', momo_number: '+237691223344', zone: 'Mokolo, Yaoundé' },
-    { name: 'Eric Fotso', phone: '+237655998877', whatsapp_handle: 'Eric F', momo_provider: 'mtn_momo', momo_number: '+237655998877', zone: 'Biyem-Assi, Yaoundé' },
+  const { data: insertedCustomers } = await supabase
+    .from('customers')
+    .insert([
+      { name: 'Clarisse Mbah', phone: '+237671234567', whatsapp_handle: 'Clarisse M', momo_provider: 'mtn_momo', momo_number: '+237671234567', zone: 'Mvog-Mbi, Yaoundé', credit_limit_fcfa: 50000 },
+      { name: 'Tonton Pascal', phone: '+237680112233', whatsapp_handle: 'Pascal Dla', momo_provider: 'mtn_momo', momo_number: '+237680112233', zone: 'Bonabéri, Douala', credit_limit_fcfa: 30000 },
+      { name: 'Aïcha Bouba', phone: '+237691223344', whatsapp_handle: 'Aicha B', momo_provider: 'orange_money', momo_number: '+237691223344', zone: 'Mokolo, Yaoundé', credit_limit_fcfa: 100000 },
+      { name: 'Eric Fotso', phone: '+237655998877', whatsapp_handle: 'Eric F', momo_provider: 'mtn_momo', momo_number: '+237655998877', zone: 'Biyem-Assi, Yaoundé', credit_limit_fcfa: 10000 },
+    ])
+    .select('id, name')
+
+  const today = new Date().toISOString().slice(0, 10)
+  await supabase.from('cashbook_entries').insert([
+    { entry_date: today, direction: 'out', category: 'stock_purchase', payment_method: 'cash', amount_fcfa: 25000, counterparty: 'Grossiste Marché Central', note: 'Réassort riz & sucre' },
+    { entry_date: today, direction: 'out', category: 'transport_delivery', payment_method: 'mtn_momo', amount_fcfa: 2000, counterparty: 'Moto-taxi Brice', note: 'Livraisons quartier' },
   ])
+
+  const eric = (insertedCustomers ?? []).find((c) => c.name.includes('Eric'))
+  if (eric) {
+    const overdue = new Date(Date.now() - 10 * 86400_000).toISOString().slice(0, 10)
+    await supabase.from('credit_ledger').insert({
+      customer_id: eric.id,
+      entry_type: 'debit',
+      amount_fcfa: 7500,
+      due_date: overdue,
+      payment_method: 'credit_sale',
+      note: 'Vente à crédit (exemple démo)',
+    })
+  }
 
   revalidatePath('/')
   revalidatePath('/orders')
   revalidatePath('/customers')
+  revalidatePath('/cashbook')
   redirect('/orders/new')
 }
