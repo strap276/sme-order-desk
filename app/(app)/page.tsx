@@ -15,6 +15,7 @@ function startOfToday(): number {
 
 export default async function DashboardPage() {
   const supabase = await createClient()
+  const todayIso = new Date().toISOString().slice(0, 10)
 
   const { data: ordersData } = await supabase
     .from('orders')
@@ -31,6 +32,25 @@ export default async function DashboardPage() {
   const salesToday = orders
     .filter((o) => new Date(o.created_at).getTime() >= todayStart && o.status !== 'cancelled')
     .reduce((s, o) => s + (o.total_fcfa ?? 0), 0)
+
+  const { data: todayCashData } = await supabase
+    .from('cashbook_entries')
+    .select('direction, amount_fcfa')
+    .eq('entry_date', todayIso)
+  let todayIn = 0
+  let todayOut = 0
+  for (const row of todayCashData ?? []) {
+    if (row.direction === 'in') todayIn += row.amount_fcfa ?? 0
+    else todayOut += row.amount_fcfa ?? 0
+  }
+
+  const { data: agingSummary } = await supabase
+    .from('customer_credit_aging')
+    .select('customer_id, name, balance_fcfa, overdue_fcfa')
+    .gt('balance_fcfa', 0)
+    .order('overdue_fcfa', { ascending: false })
+    .order('balance_fcfa', { ascending: false })
+    .limit(5)
 
   const { data: productsData } = await supabase
     .from('products')
@@ -53,18 +73,20 @@ export default async function DashboardPage() {
           <div className="value">{fcfa(receivables)}</div>
         </div>
         <div className="kpi">
-          <div className="label">Commandes en cours</div>
-          <div className="value">{active.length}</div>
+          <div className="label">Caisse nette du jour</div>
+          <div className={`value ${todayIn - todayOut >= 0 ? 'amount-in' : 'amount-out'}`}>
+            {fcfa(todayIn - todayOut)}
+          </div>
         </div>
         <div className="kpi">
-          <div className="label">Stock bas</div>
-          <div className="value">{lowStock.length}</div>
+          <div className="label">Commandes en cours</div>
+          <div className="value">{active.length}</div>
         </div>
       </div>
 
       {orders.length === 0 && (
         <div className="card" style={{ marginTop: 14 }}>
-          <h2>Aucune commande pour l'instant</h2>
+          <h2>Aucune commande pour l&apos;instant</h2>
           <p className="muted small">
             Chargez un catalogue de démonstration pour tester, ou créez votre première commande depuis WhatsApp.
           </p>
@@ -77,7 +99,12 @@ export default async function DashboardPage() {
       )}
 
       <div className="card" style={{ marginTop: 14 }}>
-        <h2>Dernières commandes</h2>
+        <div className="row" style={{ borderBottom: 0, padding: 0, marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Dernières commandes</h2>
+          <Link href="/orders/new" className="btn small">
+            + Nouvelle
+          </Link>
+        </div>
         {orders.length === 0 && <p className="empty">—</p>}
         {orders.slice(0, 8).map((o) => (
           <Link key={o.id} href={`/orders/${o.id}`} className="row">
@@ -98,7 +125,31 @@ export default async function DashboardPage() {
       </div>
 
       <div className="card">
-        <h2>Stock bas</h2>
+        <div className="row" style={{ borderBottom: 0, padding: 0, marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Crédits clients à suivre</h2>
+          <Link href="/customers" className="small muted" style={{ textDecoration: 'underline' }}>
+            Voir tout →
+          </Link>
+        </div>
+        {(agingSummary ?? []).length === 0 && <p className="empty">Aucune dette client en cours.</p>}
+        {(agingSummary ?? []).map((c) => (
+          <Link key={c.customer_id} href={`/customers/${c.customer_id}`} className="row">
+            <span>
+              <strong>{c.name}</strong>
+              {c.overdue_fcfa > 0 && (
+                <>
+                  {' '}
+                  <span className="badge badge-overdue">Échu {fcfa(c.overdue_fcfa)}</span>
+                </>
+              )}
+            </span>
+            <span className="amount-out">{fcfa(c.balance_fcfa)}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="card">
+        <h2>Stock bas ({lowStock.length})</h2>
         {lowStock.length === 0 && <p className="empty">Aucun produit en stock bas.</p>}
         {lowStock.slice(0, 8).map((p) => (
           <div className="row" key={p.id}>

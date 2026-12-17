@@ -5,7 +5,7 @@ import { parseOrder, type CatalogProduct, type ParsedLine } from '@/lib/whatsapp
 import { fcfa } from '@/lib/format'
 import { createOrder } from '@/actions/orders'
 
-type Customer = { id: string; name: string; phone: string | null }
+type Customer = { id: string; name: string; phone: string | null; balance_fcfa?: number; credit_limit_fcfa?: number }
 
 const EMPTY_LINE: ParsedLine = { raw: '', qty: 1, query: '', name: '', product_id: null, unit_price_fcfa: 0, matched: false }
 
@@ -20,11 +20,20 @@ export default function NewOrderForm({ products, customers }: { products: Catalo
   const [channel, setChannel] = useState('whatsapp')
   const [deliveryFee, setDeliveryFee] = useState(0)
   const [onCredit, setOnCredit] = useState(false)
+  const [dueDate, setDueDate] = useState(() => new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const subtotal = lines.reduce((s, l) => s + Math.round(l.qty || 0) * Math.round(l.unit_price_fcfa || 0), 0)
   const total = subtotal + Math.round(deliveryFee || 0)
+  const selectedCustomer = customers.find((c) => c.id === customerId) ?? null
+  const projectedBalance = (selectedCustomer?.balance_fcfa ?? 0) + (onCredit ? total : 0)
+  const exceedsLimit = Boolean(
+    onCredit &&
+      selectedCustomer &&
+      (selectedCustomer.credit_limit_fcfa ?? 0) > 0 &&
+      projectedBalance > (selectedCustomer.credit_limit_fcfa ?? 0)
+  )
 
   function analyze() {
     const parsed = parseOrder(text, products)
@@ -63,6 +72,7 @@ export default function NewOrderForm({ products, customers }: { products: Catalo
         raw_message: text.trim() || null,
         notes: null,
         on_credit: onCredit,
+        due_date: onCredit ? dueDate : null,
         lines: lines.map((l) => ({
           name: l.name,
           qty: l.qty,
@@ -223,8 +233,29 @@ export default function NewOrderForm({ products, customers }: { products: Catalo
                 />{' '}
                 Vente à crédit (dette client)
               </label>
+              {onCredit && (
+                <div style={{ marginTop: 6 }}>
+                  <label htmlFor="due_date">Date d&apos;échéance</label>
+                  <input id="due_date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                </div>
+              )}
             </div>
           </div>
+
+          {selectedCustomer && (selectedCustomer.balance_fcfa ?? 0) > 0 && (
+            <p className="small muted" style={{ marginTop: 8 }}>
+              Dette actuelle de {selectedCustomer.name} : <strong>{fcfa(selectedCustomer.balance_fcfa)}</strong>
+              {(selectedCustomer.credit_limit_fcfa ?? 0) > 0
+                ? ` · Plafond ${fcfa(selectedCustomer.credit_limit_fcfa)}`
+                : ''}
+            </p>
+          )}
+          {exceedsLimit && selectedCustomer && (
+            <p className="badge badge-warn" style={{ marginTop: 6 }}>
+              Attention : ce crédit portera le solde à {fcfa(projectedBalance)} (plafond{' '}
+              {fcfa(selectedCustomer.credit_limit_fcfa)})
+            </p>
+          )}
 
           <div className="row" style={{ marginTop: 10 }}>
             <span className="muted">Sous-total {fcfa(subtotal)} · Livraison {fcfa(deliveryFee)}</span>

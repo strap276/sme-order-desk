@@ -267,4 +267,74 @@ pre.msg {
   .grid2 {
     grid-template-columns: 1fr;
   }
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .grid3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.btn.whatsapp {
+  background: #128c7e;
+  color: #fff;
+}
+
+.btn.danger {
+  background: #b42318;
+  color: #fff;
+}
+
+.badge-warn {
+  background: #fff4e0;
+  border-color: #f3c677;
+}
+
+.badge-overdue {
+  background: #fde8e8;
+  border-color: #f4b4b4;
+  color: #8a1414;
+}
+
+.amount-in {
+  color: #0a7d4f;
+  font-weight: 700;
+}
+
+.amount-out {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .card {
+    border: 1px solid #d5dbe1;
+    break-inside: avoid;
+  }
+  .container {
+    padding: 0;
+    max-width: 100%;
+  }
 }
