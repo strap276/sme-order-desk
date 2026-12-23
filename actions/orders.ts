@@ -164,6 +164,44 @@ export async function importDemoData() {
     { entry_date: today, direction: 'out', category: 'transport_delivery', payment_method: 'mtn_momo', amount_fcfa: 2000, counterparty: 'Moto-taxi Brice', note: 'Livraisons quartier' },
   ])
 
+  const pascal = (insertedCustomers ?? []).find((c) => c.name.includes('Pascal'))
+  if (pascal) {
+    const { data: demoOrder } = await supabase
+      .from('orders')
+      .insert({
+        customer_id: pascal.id,
+        channel: 'whatsapp',
+        status: 'out_for_delivery',
+        delivery_fee_fcfa: 1500,
+        delivery_zone: 'Bonabéri, Douala',
+        raw_message: 'Pascal: envoie 2 bidons huile a Bonaberi, je fais le MoMo',
+      })
+      .select('id')
+      .single()
+
+    if (demoOrder) {
+      await supabase.from('order_items').insert({
+        order_id: demoOrder.id,
+        name_snapshot: 'Huile végétale 5L',
+        qty: 2,
+        unit_price_fcfa: 6500,
+      })
+      const threeHoursAgo = new Date(Date.now() - 3 * 3600_000).toISOString()
+      await supabase.from('payments').insert({
+        order_id: demoOrder.id,
+        customer_id: pascal.id,
+        amount_fcfa: 14500,
+        provider: 'mtn_momo',
+        momo_reference: 'MP241102.0002',
+        momo_number: '+237680112233',
+        sender_name: 'Tonton Pascal',
+        status: 'pending',
+        paid_at: threeHoursAgo,
+        raw_sms: 'Transfert de 14 500 FCFA en attente de confirmation. Ref MP241102.0002.',
+      })
+    }
+  }
+
   const eric = (insertedCustomers ?? []).find((c) => c.name.includes('Eric'))
   if (eric) {
     const overdue = new Date(Date.now() - 10 * 86400_000).toISOString().slice(0, 10)

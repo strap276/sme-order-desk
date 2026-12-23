@@ -26,10 +26,14 @@ export type ParsedOrder = {
 }
 
 export type ParsedMomoSms = {
+  raw: string
   amount_fcfa: number | null
   provider: 'mtn_momo' | 'orange_money' | 'other'
+  direction: 'incoming' | 'pending_notice' | 'failed_notice' | 'outgoing' | 'unknown'
   reference: string | null
   phone: string | null
+  sender_name: string | null
+  carrier_balance_fcfa: number | null
 }
 
 const FR_NUMBERS: Record<string, number> = {
@@ -178,17 +182,83 @@ export function parseOrder(text: string, products: CatalogProduct[]): ParsedOrde
   return { customer_hint, phone, delivery_fee_fcfa, lines, skipped, subtotal_fcfa, total_fcfa }
 }
 
-/** Extracts amount, provider and reference from a pasted MTN/Orange MoMo SMS. */
+export function normalizeMomoReference(ref: string | null | undefined): string | null {
+  if (!ref) return null
+  const cleaned = ref.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+  return cleaned.length > 0 ? cleaned : null
+}
+
+export function normalizePhoneLast9(phone: string | null | undefined): string | null {
+  if (!phone) return null
+  const digits = phone.replace(/[^\d]/g, '')
+  if (digits.length < 8) return null
+  return digits.slice(-9)
+}
+
+/** Extracts amount, provider, direction, sender, balance & reference from an MTN/Orange MoMo SMS. */
 export function parseMomoSms(text: string): ParsedMomoSms {
-  const t = text || ''
-  const provider: ParsedMomoSms['provider'] = /orange/i.test(t) ? 'orange_money' : /(mtn|momo)/i.test(t) ? 'mtn_momo' : 'other'
-  const amountA = t.match(/(\d[\d\s.,]{2,12})\s*(?:fcfa|f\s?cfa|fr|francs?)/i)
-  const amountB = t.match(/(?:recu|reçu|montant|transfert|vers[eé]|paiement)\D{0,20}(\d[\d\s.,]{2,12})/i)
+  const t = (text || '').trim()
+  const provider: ParsedMomoSms['provider'] = /orange|\bOM\d{4,}/i.test(t)
+    ? 'orange_money'
+    : /(mtn|momo|\bMP\d{4,}|\bPP\d{4,})/i.test(t)
+      ? 'mtn_momo'
+      : 'other'
+
+  const direction: ParsedMomoSms['direction'] =
+    /(echec|échec|echoue|échoué|failed|invalide|annule|annulé|insuffisant|rejet)/i.test(t)
+      ? 'failed_notice'
+      : /(en attente|pending|attente de confirmation)/i.test(t)
+        ? 'pending_notice'
+        : /(vous avez envoye|vous avez envoyé|transfert effectue vers|retrait de|paiement de .* a )/i.test(t)
+          ? 'outgoing'
+          : /(vous avez recu|vous avez reçu|paiement recu|paiement reçu|transfert recu|transfert reçu|credit de|crédit de)/i.test(t)
+            ? 'incoming'
+            : 'unknown'
+
+  const amountA = t.match(/(\d[\d\s.,]{1,12})\s*(?:fcfa|xaf|xof|f\s?cfa|fr|francs?)/i)
+  const amountB = t.match(/(?:recu|reçu|montant|transfert|vers[eé]|paiement)\D{0,20}(\d[\d\s.,]{1,12})/i)
   const amount = amountA ? toInt(amountA[1]) : amountB ? toInt(amountB[1]) : null
-  const refA = t.match(/(?:ref|réf|reference|référence|id)\s*[:#]?\s*([A-Za-z0-9._-]{4,})/i)
-  const refB = t.match(/\b([A-Z]{2}\d{6}[._-]\d{3,6})\b/)
-  const reference = refA ? refA[1] : refB ? refB[1] : null
+
+  const refA = t.match(/(?:ref|réf|reference|référence|trans(?:action)?\s*id|id)\s*[:#.]?\s*([A-Za-z0-9._-]{4,})/i)
+  const refB = t.match(/\b((?:MP|OM|PP|TX|ID)[A-Z0-9._-]{4,})\b/i)
+  const rawRef = refA ? refA[1] : refB ? refB[1] : null
+  const reference = rawRef ? rawRef.replace(/[.,;:]+$/, '') : null
+
   const phoneMatch = t.match(/(?:\+?237|00237)?[\s.-]?6[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2}/)
   const phone = phoneMatch ? phoneMatch[0].replace(/[^\d+]/g, '') : null
-  return { amount_fcfa: amount, provider, reference, phone }
+
+  const senderMatch = t.match(
+    /(?:recu|reçu)[^.\n]{0,40}?\bde\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'-]{1,36}?)(?=\s*(?:\(|\.|Ref|Réf|le\s+\d|,|$))/i
+  )
+  const sender_name = senderMatch ? senderMatch[1].trim() : null
+
+  const balMatch = t.match(/(?:nouveau\s+solde|solde)\s*[:=]?\s*(\d[\d\s.,]{1,12})\s*(?:fcfa|xaf|xof|f\s?cfa|fr)?/i)
+  const carrier_balance_fcfa = balMatch ? toInt(balMatch[1]) : null
+
+  return {
+    raw: t,
+    amount_fcfa: amount && amount > 0 ? amount : null,
+    provider,
+    direction,
+    reference,
+    phone,
+    sender_name,
+    carrier_balance_fcfa: carrier_balance_fcfa && carrier_balance_fcfa > 0 ? carrier_balance_fcfa : null,
+  }
+}
+
+/** Splits a multi-SMS paste (separated by blank lines or one SMS per line) into parsed items. */
+export function parseMomoSmsBatch(text: string): ParsedMomoSms[] {
+  const raw = (text || '').trim()
+  if (!raw) return []
+
+  // Prefer double-newline blocks if present; otherwise treat each non-empty line with >= 12 chars as a separate SMS
+  const blocks = /\r?\n\s*\r?\n/.test(raw)
+    ? raw.split(/\r?\n\s*\r?\n/)
+    : raw.split(/\r?\n/)
+
+  return blocks
+    .map((b) => b.trim())
+    .filter((b) => b.length >= 8)
+    .map((b) => parseMomoSms(b))
 }

@@ -123,10 +123,69 @@ export type Payment = {
   amount_fcfa: number
   provider: string
   momo_reference: string | null
+  normalized_reference?: string | null
   momo_number: string | null
+  sender_name?: string | null
   status: string
   raw_sms: string | null
+  reconciliation_notes?: string | null
+  verified_at?: string | null
   paid_at: string
+}
+
+export type MomoSmsInboxItem = {
+  id: string
+  owner_id: string
+  raw_sms: string
+  provider: 'mtn_momo' | 'orange_money' | 'other'
+  sms_direction: 'incoming' | 'pending_notice' | 'failed_notice' | 'outgoing' | 'unknown'
+  amount_fcfa: number | null
+  momo_reference: string | null
+  normalized_reference: string | null
+  sender_name: string | null
+  sender_phone: string | null
+  carrier_balance_fcfa: number | null
+  sms_timestamp: string | null
+  match_status: 'unmatched' | 'matched' | 'duplicate' | 'suspicious' | 'ignored'
+  anomaly_flags: string[]
+  matched_payment_id: string | null
+  matched_order_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export type MomoReconciliationAlert = {
+  payment_id: string
+  owner_id: string
+  order_id: string | null
+  order_code: string | null
+  order_total_fcfa: number | null
+  order_balance_fcfa: number | null
+  order_status: string | null
+  customer_id: string | null
+  customer_name: string | null
+  customer_phone: string | null
+  customer_momo_number: string | null
+  customer_momo_provider: string | null
+  amount_fcfa: number
+  provider: string
+  momo_reference: string | null
+  normalized_reference: string | null
+  momo_number: string | null
+  sender_name: string | null
+  status: string
+  raw_sms: string | null
+  reconciliation_notes: string | null
+  paid_at: string
+  verified_at: string | null
+  age_hours: number
+  is_late_pending: boolean
+  is_duplicate_ref: boolean
+  ref_occurrences: number
+  is_sender_mismatch: boolean
+  is_missing_ref: boolean
+  is_overpayment: boolean
+  is_flagged: boolean
 }
 
 export type CreditLedgerEntry = {

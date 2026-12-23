@@ -71,3 +71,59 @@ insert into public.cashbook_entries (
   ('11110000-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111', current_date - 1, 'out', 'momo_fees', 'orange_money', 500, null, 'Orange Money', 'Frais retrait fournisseur'),
   ('11110000-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111', current_date, 'out', 'rent_utilities', 'cash', 5000, null, 'ENEO / Boutique', 'Recharge compteur prépayé boutique')
 on conflict (id) do nothing;
+
+update public.payments
+set sender_name = case
+  when id = 'eeeeeeee-0000-0000-0000-000000000001' then 'Clarisse Mbah'
+  when id = 'eeeeeeee-0000-0000-0000-000000000002' then 'Tonton Pascal'
+  when id = 'eeeeeeee-0000-0000-0000-000000000004' then 'Aicha Bouba'
+  when id = 'eeeeeeee-0000-0000-0000-000000000005' then 'Aicha Bouba'
+  when id = 'eeeeeeee-0000-0000-0000-000000000007' then 'Grace Nfor'
+  else sender_name
+end,
+sms_received_at = coalesce(sms_received_at, paid_at),
+verified_at = case when status = 'confirmed' and verified_at is null then paid_at else verified_at end
+where owner_id = '11111111-1111-1111-1111-111111111111';
+
+insert into public.momo_sms_inbox (
+  id, owner_id, raw_sms, provider, sms_direction, amount_fcfa, momo_reference,
+  sender_name, sender_phone, carrier_balance_fcfa, sms_timestamp,
+  match_status, anomaly_flags, matched_payment_id, matched_order_id, notes
+) values
+  (
+    '99990000-0000-0000-0000-000000000001',
+    '11111111-1111-1111-1111-111111111111',
+    'MTN MoMo: Vous avez recu 23 500 FCFA de Tonton Pascal (680112233). Ref: MP241102.0002. Nouveau solde: 68 500 FCFA.',
+    'mtn_momo',
+    'incoming',
+    23500,
+    'MP241102.0002',
+    'Tonton Pascal',
+    '+237680112233',
+    68500,
+    now() - interval '2 days',
+    'unmatched',
+    array['confirms_pending_payment'],
+    'eeeeeeee-0000-0000-0000-000000000002',
+    'cccccccc-0000-0000-0000-000000000002',
+    'SMS opérateur reçu tardivement confirmant le paiement en attente ORD-0002'
+  ),
+  (
+    '99990000-0000-0000-0000-000000000002',
+    '11111111-1111-1111-1111-111111111111',
+    'Vous avez recu 16 300 FCFA de Inconnu (679998877). Ref MP241101.0001.',
+    'mtn_momo',
+    'incoming',
+    16300,
+    'MP241101.0001',
+    'Inconnu',
+    '+237679998877',
+    null,
+    now() - interval '3 hours',
+    'duplicate',
+    array['duplicate_reference','sender_mismatch'],
+    'eeeeeeee-0000-0000-0000-000000000001',
+    null,
+    'Capture suspecte : référence MP241101.0001 déjà utilisée sur ORD-0001'
+  )
+on conflict (id) do nothing;

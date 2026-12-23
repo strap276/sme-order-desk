@@ -52,6 +52,23 @@ export const PAYMENT_TX_LABELS: Record<string, string> = {
   confirmed: 'Confirmé',
   failed: 'Échoué',
   reversed: 'Annulé',
+  flagged: 'Suspect / Bloqué',
+}
+
+export const SMS_MATCH_STATUS_LABELS: Record<string, string> = {
+  unmatched: 'À rapprocher',
+  matched: 'Rapproché',
+  duplicate: 'Doublon détecté',
+  suspicious: 'Suspect',
+  ignored: 'Ignoré',
+}
+
+export const SMS_DIRECTION_LABELS: Record<string, string> = {
+  incoming: 'Reçu',
+  pending_notice: 'Avis en attente',
+  failed_notice: 'Échec opérateur',
+  outgoing: 'Sortant',
+  unknown: 'Non classé',
 }
 
 export const CASHBOOK_IN_CATEGORIES = [
