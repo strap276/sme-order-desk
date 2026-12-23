@@ -52,6 +52,16 @@ export default async function DashboardPage() {
     .order('balance_fcfa', { ascending: false })
     .limit(5)
 
+  const { data: momoAlertsData } = await supabase
+    .from('momo_reconciliation_alerts')
+    .select('payment_id, order_id, order_code, customer_name, amount_fcfa, status, is_late_pending, is_duplicate_ref, is_sender_mismatch, is_flagged')
+    .order('paid_at', { ascending: false })
+    .limit(50)
+
+  const momoAlerts = (momoAlertsData ?? []).filter(
+    (a) => a.is_late_pending || a.is_duplicate_ref || a.is_sender_mismatch || a.is_flagged
+  )
+
   const { data: productsData } = await supabase
     .from('products')
     .select('id, name, stock_qty, low_stock_threshold')
@@ -144,6 +154,28 @@ export default async function DashboardPage() {
               )}
             </span>
             <span className="amount-out">{fcfa(c.balance_fcfa)}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="card">
+        <div className="row" style={{ borderBottom: 0, padding: 0, marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Alertes MoMo à vérifier ({momoAlerts.length})</h2>
+          <Link href="/reconcile" className="small muted" style={{ textDecoration: 'underline' }}>
+            Ouvrir le rapprochement →
+          </Link>
+        </div>
+        {momoAlerts.length === 0 && <p className="empty">Aucune alerte MoMo en attente.</p>}
+        {momoAlerts.slice(0, 5).map((a) => (
+          <Link key={a.payment_id} href="/reconcile" className="row">
+            <span>
+              <strong>{a.order_code ?? 'Paiement'}</strong>{' '}
+              <span className="muted small">{a.customer_name ?? 'Sans client'}</span>{' '}
+              {a.is_late_pending && <span className="badge badge-warn">En attente tardive</span>}{' '}
+              {(a.is_duplicate_ref || a.is_flagged) && <span className="badge badge-overdue">Suspect / Doublon</span>}{' '}
+              {a.is_sender_mismatch && <span className="badge badge-warn">Numéro différent</span>}
+            </span>
+            <span className="amount-out">{fcfa(a.amount_fcfa)}</span>
           </Link>
         ))}
       </div>

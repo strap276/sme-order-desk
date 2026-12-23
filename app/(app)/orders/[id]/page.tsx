@@ -206,6 +206,17 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                   </button>
                 </form>
               )}
+              {p.status !== 'flagged' && p.status !== 'confirmed' && (
+                <form action={setPaymentStatus}>
+                  <input type="hidden" name="payment_id" value={p.id} />
+                  <input type="hidden" name="order_id" value={order.id} />
+                  <input type="hidden" name="status" value="flagged" />
+                  <input type="hidden" name="reconciliation_notes" value="Signalé suspect depuis la fiche commande." />
+                  <button className="btn small danger" type="submit">
+                    Suspect
+                  </button>
+                </form>
+              )}
             </span>
           </div>
         ))}

@@ -162,7 +162,8 @@ h2 {
 .tx-pending { background: #fff4e0; }
 .tx-confirmed { background: #e6f7ec; }
 .tx-failed,
-.tx-reversed { background: #fde8e8; }
+.tx-reversed,
+.tx-flagged { background: #fde8e8; color: #8a1414; border-color: #f4b4b4; }
 
 .btn {
   display: inline-block;
